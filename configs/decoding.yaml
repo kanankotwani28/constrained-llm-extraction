@@ -1,0 +1,13 @@
+decoding:
+  constrained:
+    backend: xgrammar
+    any_whitespace: false          # grammar fixes ', ' and ': ' separators (= json.dumps default = SFT targets)
+    strict_mode: true              # additionalProperties false
+  beam:
+    widths: [1, 2, 4, 8]           # compared on validation
+    final_width: 4
+    length_penalty: 1.0            # normalised score = sum log p / len**length_penalty
+    score_mode: raw                # raw model log-probs restricted to legal tokens
+  trace:
+    top_k: 10
+    max_examples: 500

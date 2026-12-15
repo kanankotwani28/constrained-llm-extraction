@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "schema-constrained-extraction"
+version = "0.1.0"
+description = "Schema-constrained product attribute extraction on MAVE with QLoRA, XGrammar and a from-scratch Qwen2 decoder"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+
+[tool.setuptools.packages.find]
+include = ["src*", "decoder*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "slow: large-shape or network-dependent tests",
+  "gpu: requires CUDA",
+]
+addopts = "-ra"

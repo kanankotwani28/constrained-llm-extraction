@@ -1,0 +1,45 @@
+seed: 42
+# Product-text source for MAVE labels:
+#   amazon2023 (default) - public Amazon Reviews 2023 metadata, evidence re-located (src/align2023.py).
+#                          Results are on "MAVE labels re-aligned to Amazon Reviews 2023", NOT canonical MAVE.
+#   amazon2018           - canonical: Amazon Review Data 2018 (access form) + MAVE's Beam cleaner.
+source: amazon2023
+amazon2023:
+  # Off: on real data (Musical Instruments) only 44% of MAVE categories string-match the 2023 path, and the
+  # misses are taxonomy renames ("Trumpets & Cornets" vs "Brass > Trumpets"), not wrong products. See docs/DATA_2023.md.
+  require_category_match: false
+  skip_category_files: []           # e.g. [Books] to avoid a 15 GB stream if it contributes little
+mave:
+  repo: google-research-datasets/MAVE
+  positives_url: https://media.githubusercontent.com/media/google-research-datasets/MAVE/main/labels/mave_positives_labels.jsonl
+  negatives_url: https://media.githubusercontent.com/media/google-research-datasets/MAVE/main/labels/mave_negatives_labels.jsonl
+  # Product text: Amazon Review Data (2018) All_Amazon_Meta.json (access via request form).
+  amazon_meta_path: data/raw/All_Amazon_Meta.json
+  paragraph_sources: [title, description, feature, brand]   # = _SOURCES in MAVE cleaning script
+candidates:
+  # deterministic sha256(seed:id) sample of the full label files before the join.
+  # 0.10 for amazon2023: ~220k positive products x 45.5% present in 2023 x ~96% aligned ~ 96k (>> 38k needed).
+  # (0.04 suffices for amazon2018, where every MAVE id has text.)
+  sample_rate: 0.10
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  schema_dir: data/schemas
+  manifest_dir: data/manifests
+splits:
+  # MAVE ships no official split -> seeded group split by product id, after
+  # near-duplicate clustering (clusters never straddle splits).
+  train: 30000
+  validation: 3000
+  test: 5000
+  group_by: near_duplicate_cluster
+dedup:
+  exact_text_hash: true
+  near_dup: {method: minhash, num_perm: 128, shingle: 3, threshold: 0.85}   # word 3-gram shingles of the title
+schema:
+  max_items_cap: 4               # maxItems = clamp(p99 of distinct values per product in train, 1, cap)
+  enum_max_cardinality: null     # null = free strings (no enums); see docs/FEASIBILITY.md section 4
+  # No minLength/maxLength/pattern on strings: xgrammar 0.2.9 rejects JSON escapes under them
+  # (tests/test_xgrammar_api.py::test_string_length_keywords_break_escapes).
+text:
+  max_input_tokens: 768          # product-text budget inside the prompt; re-checked by EDA

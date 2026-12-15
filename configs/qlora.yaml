@@ -1,0 +1,31 @@
+inherit: baseline.yaml
+seed: 42
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  bias: none
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+training:
+  num_train_epochs: 3
+  learning_rate: 2.0e-4
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.03               # passed as fractional warmup_steps (transformers 5 removed warmup_ratio)
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 8   # effective batch 32
+  max_seq_length: 1024             # adjusted after EDA
+  gradient_checkpointing: true
+  optim: paged_adamw_8bit
+  max_grad_norm: 1.0
+  fp16: true
+  bf16: false                      # T4 (sm_75) has no bf16
+  eval_steps: 200
+  save_steps: 200
+  save_total_limit: 3
+  early_stopping_patience: 3
+  completion_only_loss: true       # mask system/user tokens (src/dataset.py encode_sft)
+  train_sampling_strategy: group_by_length
+  drop_evidence_lost: true         # drop TRAIN examples whose gold evidence was truncated away (counted)
+  eval_subset: 1000                # validation-loss subset during training (full val used for selection)
+  gen_eval_subset: 500             # generation-based val accuracy at each saved checkpoint (model selection)
+output_dir: checkpoints/qlora_r16_attn_mlp

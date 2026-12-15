@@ -1,0 +1,15 @@
+{
+  "plot_baseline_vs_finetuned": "pending (input results not available yet)",
+  "plot_validity": "pending (input results not available yet)",
+  "plot_rank": "pending (input results not available yet)",
+  "plot_params": "pending (input results not available yet)",
+  "plot_modules": "pending (input results not available yet)",
+  "plot_loss": "pending (input results not available yet)",
+  "plot_beam_accuracy": "pending (input results not available yet)",
+  "plot_beam_latency": "pending (input results not available yet)",
+  "plot_categories": "pending (input results not available yet)",
+  "plot_attribute_errors": "pending (input results not available yet)",
+  "plot_taxonomy": "pending (input results not available yet)",
+  "plot_token_probs": "pending (input results not available yet)",
+  "plot_decoder_error": "decoder_logit_error.png"
+}

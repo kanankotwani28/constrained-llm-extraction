@@ -1,0 +1,62 @@
+{
+  "timestamp": "2026-12-14T19:28:16",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.5",
+  "checks": [
+    {
+      "check": "python version",
+      "status": "PASS",
+      "detail": "3.13.5",
+      "seconds": 0.0
+    },
+    {
+      "check": "pinned package versions",
+      "status": "PASS",
+      "detail": {
+        "torch": "2.15.0+cpu",
+        "transformers": "5.27.1",
+        "tokenizers": "0.23.3",
+        "huggingface_hub": "2.7.0",
+        "safetensors": "0.8.0",
+        "accelerate": "1.16.0",
+        "peft": "0.22.0",
+        "trl": "1.20.0",
+        "datasets": "5.2.0",
+        "xgrammar": "0.2.9",
+        "jsonschema": "4.26.0",
+        "numpy": "2.5.5",
+        "pandas": "3.1.2",
+        "matplotlib": "3.11.2",
+        "pyyaml": "6.0.4",
+        "pytest": "9.2.0",
+        "datasketch": "2.0.0",
+        "gradio": "6.33.0"
+      },
+      "seconds": 0.08
+    },
+    {
+      "check": "closed-form LoRA count == PEFT (meta device, full Qwen2.5-1.5B shape)",
+      "status": "PASS",
+      "detail": "r16 all-modules trainable=18,464,768 (1.182%)",
+      "seconds": 8.57
+    },
+    {
+      "check": "xgrammar: compile schema, mask, accept, fork, EOS",
+      "status": "PASS",
+      "detail": "vocab_type=BYTE_LEVEL, stop_ids=[151645], padded_vocab=151936",
+      "seconds": 3.07
+    },
+    {
+      "check": "disk space >= 40 GB free",
+      "status": "PASS",
+      "detail": "133 GB free",
+      "seconds": 0.0
+    },
+    {
+      "check": "Google Drive mounted (Colab)",
+      "status": "PASS",
+      "detail": "not on Colab (skipped)",
+      "seconds": 0.0
+    }
+  ]
+}

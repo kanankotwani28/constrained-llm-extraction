@@ -1,0 +1,11 @@
+{
+  "_note": "Resume TARGETS only. Never read by evaluation code. Measured numbers live in results/metrics/*.json.",
+  "test_set_size": 5000,
+  "base_freeform_greedy": {"schema_validity": 0.82, "field_accuracy": 0.68},
+  "base_constrained_greedy": {"schema_validity": 1.0, "field_accuracy": null},
+  "qlora_attn_only_r16": {"field_accuracy": 0.808},
+  "qlora_attn_mlp_r16_freeform": {"field_accuracy": 0.84, "trainable_pct": 0.9},
+  "qlora_constrained_greedy": {"schema_validity": 1.0, "field_accuracy": 0.816},
+  "qlora_constrained_beam4": {"schema_validity": 1.0, "field_accuracy": 0.832},
+  "custom_decoder_max_abs_logit_diff": 1e-4
+}

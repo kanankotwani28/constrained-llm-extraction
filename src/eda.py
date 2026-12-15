@@ -1,0 +1,114 @@
+"""Exploratory data analysis of the processed splits (train / validation statistics; the test split is
+summarised by counts only, read from its manifest, so EDA never inspects test content).
+
+  python -m src.eda      # -> results/eda/eda_report.md, eda_stats.json, results/plots/eda_*.png
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+
+import numpy as np
+
+from src.dataset import build_example, encode_prompt, load_registry
+from src.prompts import serialize_target
+from src.utils import REPO_ROOT, load_config, read_jsonl
+
+
+def describe(xs) -> dict:
+    a = np.asarray(xs, dtype=float)
+    return {"n": int(a.size), "mean": float(a.mean()), "p50": float(np.percentile(a, 50)),
+            "p90": float(np.percentile(a, 90)), "p99": float(np.percentile(a, 99)), "max": float(a.max())}
+
+
+def main() -> dict:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from src.model_loader import load_tokenizer
+    from src.plots import INK, S1, S2, _save
+
+    cfg = load_config(REPO_ROOT / "configs" / "baseline.yaml")
+    proc = REPO_ROOT / cfg["data"]["processed_dir"]
+    tok = load_tokenizer(cfg["model"]["name"])
+    reg = load_registry(cfg["data"]["schema_dir"])
+    stats: dict = {}
+    examples_md = []
+    for split in ["train", "validation"]:
+        recs = list(read_jsonl(proc / f"{split}.jsonl"))
+        cats = Counter(r["category"] for r in recs)
+        pos_attrs = Counter(k for r in recs for k in r["positives"])
+        neg_attrs = Counter(k for r in recs for k in r["negatives"])
+        n_vals = [len(v) for r in recs for v in r["positives"].values()]
+        exs = [build_example(r, reg, tok, cfg["data"]["max_input_tokens"], cfg["prompt"]["version"]) for r in recs]
+        in_len = [len(encode_prompt(tok, e.messages)) for e in exs]
+        out_len = [len(tok.encode(serialize_target(e.target), add_special_tokens=False)) + 1 for e in exs]
+        raw_text_len = [sum(len(tok.encode(p["text"], add_special_tokens=False)) for p in r["paragraphs"]) for r in recs]
+        stats[split] = {
+            "products": len(recs), "categories": len(cats), "top_categories": cats.most_common(25),
+            "fields": sum(len(e.keys) for e in exs),
+            "positive_fields": sum(len(r["positives"]) for r in recs),
+            "negative_fields": sum(len(r["negatives"]) for r in recs),
+            "products_negative_only": sum(1 for r in recs if not r["positives"]),
+            "unique_attributes": len(set(pos_attrs) | set(neg_attrs)),
+            "top_positive_attributes": pos_attrs.most_common(25), "top_negative_attributes": neg_attrs.most_common(15),
+            "values_per_positive_field": describe(n_vals),
+            "fields_per_product": describe([len(e.keys) for e in exs]),
+            "prompt_tokens": describe(in_len), "target_tokens": describe(out_len),
+            "raw_product_text_tokens": describe(raw_text_len),
+            "products_text_truncated": sum(t > cfg["data"]["max_input_tokens"] for t in raw_text_len),
+            "products_with_evidence_lost": sum(bool(e.evidence_lost) for e in exs),
+            "sft_sequences_over_1024": sum(i + o > 1024 for i, o in zip(in_len, out_len)),
+        }
+        if split == "train":
+            fig, axes = plt.subplots(1, 2, figsize=(8, 3))
+            axes[0].hist(in_len, bins=50, color=S1)
+            axes[0].set_xlabel("Prompt tokens (chat template + schema + text)")
+            axes[1].hist(out_len, bins=range(0, max(out_len) + 2), color=S2)
+            axes[1].set_xlabel("Target tokens (JSON + <|im_end|>)")
+            axes[0].set_ylabel("Training examples")
+            _save(fig, "eda_token_lengths.png")
+            for name, counter in [("categories", cats), ("attributes", pos_attrs)]:
+                top = counter.most_common(20)[::-1]
+                fig, ax = plt.subplots(figsize=(6, 4.2))
+                ax.barh(range(len(top)), [v for _, v in top], color=S1, height=0.6)
+                ax.set_yticks(range(len(top)), [k for k, _ in top], fontsize=7, color=INK)
+                ax.set_xlabel("Training products" if name == "categories" else "Positive annotations (train)")
+                ax.set_title(f"Top 20 {name} (train)")
+                _save(fig, f"eda_top_{name}.png")
+            for e in exs[:3]:
+                examples_md.append(f"### {e.id} ({e.category})\n\nRequested: {e.keys}\n\n```\n"
+                                   f"{e.messages[1]['content'][-600:]}\n```\n\nTarget: `{serialize_target(e.target)}`\n")
+    build = json.loads((REPO_ROOT / "data" / "manifests" / "build_summary.json").read_text())
+    stats["build"] = build["stats"]
+    stats["test"] = {"products": json.loads((REPO_ROOT / "data" / "manifests" / "split_test.json").read_text())["n"]}
+    out = REPO_ROOT / "results" / "eda"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "eda_stats.json").write_text(json.dumps(stats, indent=2))
+    t, v = stats["train"], stats["validation"]
+    md = [f"# EDA report\n\nGenerated by `python -m src.eda` from the processed splits.\n",
+          "\n## Build and deduplication\n\n```json\n" + json.dumps(stats["build"], indent=2) + "\n```\n",
+          "\n## Split sizes\n\n| split | products | fields | positive | negative (confirmed absent) | negative-only products |\n|---|---|---|---|---|---|\n",
+          f"| train | {t['products']} | {t['fields']} | {t['positive_fields']} | {t['negative_fields']} | {t['products_negative_only']} |\n",
+          f"| validation | {v['products']} | {v['fields']} | {v['positive_fields']} | {v['negative_fields']} | {v['products_negative_only']} |\n",
+          f"| test | {stats['test']['products']} | (not inspected) | | | |\n",
+          "\n## Lengths (train)\n\n| quantity | mean | p50 | p90 | p99 | max |\n|---|---|---|---|---|---|\n"]
+    for key in ["prompt_tokens", "target_tokens", "raw_product_text_tokens", "values_per_positive_field", "fields_per_product"]:
+        d = t[key]
+        md.append(f"| {key} | {d['mean']:.1f} | {d['p50']:.0f} | {d['p90']:.0f} | {d['p99']:.0f} | {d['max']:.0f} |\n")
+    md.append(f"\nProducts whose text exceeds the {cfg['data']['max_input_tokens']}-token budget: "
+              f"{t['products_text_truncated']}; with ALL evidence of some positive attribute truncated away: "
+              f"{t['products_with_evidence_lost']} (dropped from training, kept and flagged in evaluation). "
+              f"SFT sequences over 1024 tokens: {t['sft_sequences_over_1024']}.\n")
+    md.append("\n## Top categories / attributes (train)\n\n![](../plots/eda_top_categories.png)\n![](../plots/eda_top_attributes.png)\n"
+              "![](../plots/eda_token_lengths.png)\n\n## Example processed records (train)\n\n" + "\n".join(examples_md))
+    (out / "eda_report.md").write_text("".join(md), encoding="utf-8")
+    print(json.dumps({k: stats[k]["products"] for k in ["train", "validation", "test"]}))
+    return stats
+
+
+if __name__ == "__main__":
+    main()

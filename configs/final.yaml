@@ -1,0 +1,16 @@
+# Frozen final evaluation plan (Phase 11). Fill adapter paths ONLY with checkpoints selected on
+# validation. experiments/run_final.py hashes this file into results/metrics/final_manifest.json and
+# refuses to re-run a finished configuration under a different hash (no repeated test-set tuning).
+inherit: qlora.yaml
+split: test
+runs:
+  - {name: final_base,            adapter: null,                        modes: [freeform, constrained]}
+  - {name: final_qlora_attn,      adapter: CHECKPOINT_ATTN_R16,          modes: [freeform]}
+  - {name: final_qlora_attn_mlp,  adapter: CHECKPOINT_ATTN_MLP_R16,      modes: [freeform, constrained, constrained_beam]}
+beam_width: 4
+comparisons:   # paired bootstrap (B - A), product-level resampling
+  - [final_base_freeform, final_base_constrained]
+  - [final_base_freeform, final_qlora_attn_mlp_freeform]
+  - [final_qlora_attn_freeform, final_qlora_attn_mlp_freeform]
+  - [final_qlora_attn_mlp_freeform, final_qlora_attn_mlp_constrained]
+  - [final_qlora_attn_mlp_constrained, final_qlora_attn_mlp_constrained_beam_w4]

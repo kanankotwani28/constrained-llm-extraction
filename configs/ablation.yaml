@@ -1,0 +1,23 @@
+inherit: qlora.yaml
+# Staged, one-factor-at-a-time ablation (docs/FEASIBILITY.md section 6).
+# Every arm: same train subset, steps, seed, eval subset and prompt.
+module_sets:
+  attn: [q_proj, k_proj, v_proj, o_proj]                                     # r16: 0.281%
+  attn_gate_up: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj]         # r16: 0.884%
+  attn_mlp_all: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]  # r16: 1.182%
+stage1_screen:
+  train_subset: 6000
+  epochs: 1
+  val_subset: 1000
+  arms:   # deduplicated union of three sweeps around the anchor (r16, a32, attn_gate_up)
+    - {rank: 8,  alpha: 16, modules: attn_gate_up}
+    - {rank: 16, alpha: 32, modules: attn_gate_up}   # anchor
+    - {rank: 32, alpha: 64, modules: attn_gate_up}
+    - {rank: 16, alpha: 16, modules: attn_gate_up}
+    - {rank: 16, alpha: 64, modules: attn_gate_up}
+    - {rank: 16, alpha: 32, modules: attn}
+    - {rank: 16, alpha: 32, modules: attn_mlp_all}
+stage2_full:
+  keep: [anchor, attn_r16, best_other]
+  epochs: 1          # matched budget for the comparison; winner retrained for 3 epochs
+stage3_seeds: [42, 1337, 2024]   # for the attn vs attn+MLP comparison, if compute permits
