@@ -69,6 +69,29 @@ Also included:
 - **A from-scratch Qwen2 decoder** with RMSNorm, grouped-query attention, RoPE, SwiGLU and a KV cache
 - **Token-level error analysis** that compares constrained and free-form decoding
 
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph Data
+        A[MAVE labels] --> C[Align to Amazon Reviews 2023 text]
+        B[Product text] --> C
+        C --> D[Splits and category schemas]
+    end
+    subgraph Training
+        D --> E[QLoRA adapter on Qwen2.5-1.5B]
+    end
+    subgraph Inference
+        F[Listing + JSON schema] --> G[Prompt]
+        G --> H[4-bit model]
+        E -.-> H
+        H --> I[XGrammar masks illegal tokens]
+        I -->|next token| H
+        I --> J[Valid JSON]
+    end
+    J --> K[Scoring, no repair]
+```
+
 ## Data
 
 MAVE publishes labels but not product text, so `src/align2023.py` finds each labelled value in the public
